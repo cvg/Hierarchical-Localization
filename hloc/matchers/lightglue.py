@@ -1,16 +1,16 @@
 from lightglue import LightGlue as LightGlue_
 
-from ..utils.base_model import BaseModel
+from ..utils.base_model import BaseModel, BatchDict, ConfigDict, OutputDict
 
 
 class LightGlue(BaseModel):
-    default_conf = {
+    default_conf: ConfigDict = {
         "features": "superpoint",
         "depth_confidence": 0.95,
         "width_confidence": 0.99,
         "compile": False,
     }
-    required_inputs = [
+    required_inputs: list[str] = [
         "image0",
         "keypoints0",
         "descriptors0",
@@ -19,12 +19,12 @@ class LightGlue(BaseModel):
         "descriptors1",
     ]
 
-    def _init(self, conf):
+    def _init(self, conf: ConfigDict) -> None:
         self.net = LightGlue_(conf.pop("features"), **conf)
         if conf["compile"]:
             self.net.compile()
 
-    def _forward(self, data):
+    def _forward(self, data: BatchDict) -> OutputDict:
         data["descriptors0"] = data["descriptors0"].transpose(-1, -2)
         data["descriptors1"] = data["descriptors1"].transpose(-1, -2)
 
