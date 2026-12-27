@@ -14,7 +14,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.10"
+          # Python 3.12+ installs NumPy >=2.3 with shaped ndarray typing stubs
+          # (ruff and mypy still target Python 3.10 via pyproject.toml).
+          python-version: "3.12"
           cache: "pip"
       - run: python -m pip install --upgrade pip
       - run: python -m pip install ruff mypy numpy
