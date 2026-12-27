@@ -6,27 +6,37 @@ import pycolmap
 import torch
 from tqdm import tqdm
 
+from ...utils.typing import (
+    NDArray3,
+    NDArray3x3,
+    NDArrayMxN,
+    NDArrayN,
+    NDArrayNBool,
+    NDArrayNx2,
+    NDArrayNx3,
+)
+
 
 def scene_coordinates(
-    p2D: np.ndarray,
-    R_w2c: np.ndarray,
-    t_w2c: np.ndarray,
-    depth: np.ndarray,
+    p2D: NDArrayNx2,
+    R_w2c: NDArray3x3,
+    t_w2c: NDArray3,
+    depth: NDArrayN,
     camera: pycolmap.Camera,
-) -> np.ndarray:
+) -> NDArrayNx3:
     assert len(depth) == len(p2D)
     if len(p2D) == 0:
         return np.zeros((0, 3), dtype=np.float64)
     p2D_norm = np.asarray(camera.cam_from_img(p2D), dtype=np.float64).reshape(-1, 2)
     p2D_h = np.concatenate([p2D_norm, np.ones_like(p2D_norm[:, :1])], 1)
     p3D_c = p2D_h * depth[:, None]
-    p3D_w: np.ndarray = (p3D_c - t_w2c) @ R_w2c
+    p3D_w: NDArrayNx3 = (p3D_c - t_w2c) @ R_w2c
     return p3D_w
 
 
 def interpolate_depth(
-    depth: np.ndarray, kp: np.ndarray
-) -> tuple[np.ndarray, np.ndarray]:
+    depth: NDArrayMxN, kp: NDArrayNx2
+) -> tuple[NDArrayN, NDArrayNBool]:
     h, w = depth.shape
     kp_norm = kp / np.array([[w - 1, h - 1]]) * 2 - 1
     assert np.all(kp_norm > -1) and np.all(kp_norm < 1)
@@ -59,13 +69,13 @@ def image_path_to_rendered_depth_path(image_name: str) -> str:
 
 
 def project_to_image(
-    p3D: np.ndarray,
-    R: np.ndarray,
-    t: np.ndarray,
+    p3D: NDArrayNx3,
+    R: NDArray3x3,
+    t: NDArray3,
     camera: pycolmap.Camera,
     eps: float = 1e-4,
     pad: int = 1,
-) -> tuple[np.ndarray, np.ndarray]:
+) -> tuple[NDArrayNx2, NDArrayNBool]:
     if len(p3D) == 0:
         return np.zeros((0, 2), dtype=np.float64), np.zeros((0,), dtype=bool)
     p3D = (p3D @ R.T) + t

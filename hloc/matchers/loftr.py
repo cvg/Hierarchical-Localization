@@ -1,27 +1,26 @@
 import warnings
-from typing import Any
 
 import torch
 from kornia.feature import LoFTR as LoFTR_
 from kornia.feature.loftr.loftr import default_cfg
 
-from ..utils.base_model import BaseModel
+from ..utils.base_model import BaseModel, BatchDict, ConfigDict, FeatureDict
 
 
 class LoFTR(BaseModel):
-    default_conf: dict[str, Any] = {
+    default_conf: ConfigDict = {
         "weights": "outdoor",
         "match_threshold": 0.2,
         "max_num_matches": None,
     }
     required_inputs: list[str] = ["image0", "image1"]
 
-    def _init(self, conf: dict[str, Any]) -> None:
-        cfg: dict[str, Any] = default_cfg
+    def _init(self, conf: ConfigDict) -> None:
+        cfg: ConfigDict = default_cfg
         cfg["match_coarse"]["thr"] = conf["match_threshold"]
         self.net = LoFTR_(pretrained=conf["weights"], config=cfg)
 
-    def _forward(self, data: dict[str, Any]) -> dict[str, torch.Tensor]:
+    def _forward(self, data: BatchDict) -> FeatureDict:
         # For consistency with hloc pairs, we refine kpts in image0!
         rename = {
             "keypoints0": "keypoints1",

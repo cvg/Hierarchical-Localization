@@ -1,8 +1,6 @@
-from typing import Any
-
 import torch
 
-from ..utils.base_model import BaseModel
+from ..utils.base_model import BaseModel, BatchDict, ConfigDict, FeatureDict
 
 
 def find_nn(
@@ -31,17 +29,17 @@ def mutual_check(m0: torch.Tensor, m1: torch.Tensor) -> torch.Tensor:
 
 
 class NearestNeighbor(BaseModel):
-    default_conf: dict[str, Any] = {
+    default_conf: ConfigDict = {
         "ratio_threshold": None,
         "distance_threshold": None,
         "do_mutual_check": True,
     }
     required_inputs: list[str] = ["descriptors0", "descriptors1"]
 
-    def _init(self, conf: dict[str, Any]) -> None:
+    def _init(self, conf: ConfigDict) -> None:
         pass
 
-    def _forward(self, data: dict[str, Any]) -> dict[str, torch.Tensor]:
+    def _forward(self, data: BatchDict) -> FeatureDict:
         if data["descriptors0"].size(-1) == 0 or data["descriptors1"].size(-1) == 0:
             matches0 = torch.full(
                 data["descriptors0"].shape[:2], -1, device=data["descriptors0"].device

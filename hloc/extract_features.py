@@ -4,7 +4,6 @@ import pprint
 from collections.abc import Iterable
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
 
 import cv2
 import h5py
@@ -14,7 +13,7 @@ import torch
 from tqdm import tqdm
 
 from . import extractors, logger
-from .utils.base_model import dynamic_load
+from .utils.base_model import ConfigDict, dynamic_load
 from .utils.io import list_h5_names, read_image
 from .utils.parsers import parse_image_lists
 
@@ -25,7 +24,7 @@ line using their name. Each is a dictionary with the following entries:
     - model: the model configuration, as passed to a feature extractor.
     - preprocessing: how to preprocess the images read from disk.
 """
-confs: dict[str, dict[str, Any]] = {
+confs: dict[str, ConfigDict] = {
     "superpoint_aachen": {
         "output": "feats-superpoint-n4096-r1024",
         "model": {
@@ -141,7 +140,7 @@ def resize_image(image: np.ndarray, size: tuple[int, int], interp: str) -> np.nd
 
 
 class ImageDataset(torch.utils.data.Dataset):
-    default_conf: dict[str, Any] = {
+    default_conf: ConfigDict = {
         "globs": ["*.jpg", "*.png", "*.jpeg", "*.JPG", "*.PNG"],
         "grayscale": False,
         "resize_max": None,
@@ -152,7 +151,7 @@ class ImageDataset(torch.utils.data.Dataset):
     def __init__(
         self,
         root: Path,
-        conf: dict[str, Any],
+        conf: ConfigDict,
         paths: Path | str | Iterable[str | Path] | None = None,
     ) -> None:
         self.conf = conf_ns = SimpleNamespace(**{**self.default_conf, **conf})
@@ -213,7 +212,7 @@ class ImageDataset(torch.utils.data.Dataset):
 
 @torch.no_grad()
 def main(
-    conf: dict[str, Any],
+    conf: ConfigDict,
     image_dir: Path,
     export_dir: Path | None = None,
     as_half: bool = True,

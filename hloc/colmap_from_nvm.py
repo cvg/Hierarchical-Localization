@@ -8,6 +8,7 @@ import pycolmap
 from tqdm import tqdm
 
 from . import logger
+from .utils.typing import NDArray3, NDArray4
 
 
 def recover_database_images_and_ids(
@@ -24,8 +25,8 @@ def recover_database_images_and_ids(
 
 
 def camera_center_to_translation(
-    c: np.ndarray | Sequence[float], qvec: np.ndarray | Sequence[float]
-) -> np.ndarray:
+    c: NDArray3 | Sequence[float], qvec: NDArray4 | Sequence[float]
+) -> NDArray3:
     qvec_arr = np.asarray(qvec, dtype=float)
     rot = pycolmap.Rotation3d(qvec_arr[[1, 2, 3, 0]])
     rot.normalize()

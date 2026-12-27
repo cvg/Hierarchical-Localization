@@ -15,9 +15,18 @@ from tqdm import tqdm
 from . import logger
 from .utils.io import write_poses
 from .utils.parsers import names_to_pair, parse_retrieval
+from .utils.typing import (
+    NDArray4x4,
+    NDArrayNBool,
+    NDArrayNInt,
+    NDArrayNx2,
+    NDArrayNx3,
+)
 
 
-def interpolate_scan(scan: np.ndarray, kp: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def interpolate_scan(
+    scan: np.ndarray, kp: NDArrayNx2
+) -> tuple[NDArrayNx3, NDArrayNBool]:
     h, w, _c = scan.shape
     kp_norm = kp / np.array([[w - 1, h - 1]]) * 2 - 1
     assert np.all(kp_norm > -1) and np.all(kp_norm < 1)
@@ -38,7 +47,7 @@ def interpolate_scan(scan: np.ndarray, kp: np.ndarray) -> tuple[np.ndarray, np.n
     return kp3d, valid.numpy()
 
 
-def get_scan_pose(dataset_dir: Path, rpath: str) -> np.ndarray:
+def get_scan_pose(dataset_dir: Path, rpath: str) -> NDArray4x4:
     split_image_rpath = rpath.split("/")
     floor_name = split_image_rpath[-3]
     scan_id = split_image_rpath[-2]
@@ -75,10 +84,10 @@ def pose_from_cluster(
     skip: int | None = None,
 ) -> tuple[
     dict[str, Any] | None,
-    np.ndarray,
-    np.ndarray,
-    np.ndarray,
-    np.ndarray,
+    NDArrayNx2,
+    NDArrayNx2,
+    NDArrayNx3,
+    NDArrayNInt,
     int,
 ]:
     img = cv2.imread(str(dataset_dir / q))

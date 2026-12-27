@@ -11,6 +11,7 @@ from tqdm import tqdm
 from . import logger
 from .utils.io import get_keypoints, get_matches, write_poses
 from .utils.parsers import parse_image_lists, parse_retrieval
+from .utils.typing import NDArrayNInt, NDArrayNx2
 
 
 def do_covisibility_clustering(
@@ -80,9 +81,9 @@ class QueryLocalizer:
 
     def localize(
         self,
-        points2D_all: np.ndarray,
-        points2D_idxs: list[int] | np.ndarray,
-        points3D_id: list[int] | np.ndarray,
+        points2D_all: NDArrayNx2,
+        points2D_idxs: list[int] | NDArrayNInt,
+        points3D_id: list[int] | NDArrayNInt,
         query_camera: pycolmap.Camera,
     ) -> dict[str, Any] | None:
         points2D = points2D_all[points2D_idxs]

@@ -6,6 +6,8 @@ import cv2
 import numpy as np
 import pycolmap
 
+from ...utils.typing import NDArray3, NDArray3x3
+
 logger = logging.getLogger(__name__)
 
 
@@ -88,7 +90,7 @@ def evaluate(
     list_file: Path | None = None,
     only_localized: bool = False,
 ) -> None:
-    predictions: dict[str, tuple[np.ndarray, np.ndarray]] = {}
+    predictions: dict[str, tuple[NDArray3x3, NDArray3]] = {}
     with open(results) as f:
         for line in f.read().rstrip().split("\n"):
             data = line.split()

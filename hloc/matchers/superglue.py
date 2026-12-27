@@ -1,13 +1,9 @@
-from typing import Any
-
-import torch
-
-from ..utils.base_model import BaseModel
+from ..utils.base_model import BaseModel, BatchDict, ConfigDict, FeatureDict
 from .superglue_impl import SuperGlue as SG
 
 
 class SuperGlue(BaseModel):
-    default_conf: dict[str, Any] = {
+    default_conf: ConfigDict = {
         "weights": "outdoor",
         "sinkhorn_iterations": 100,
         "match_threshold": 0.2,
@@ -23,9 +19,9 @@ class SuperGlue(BaseModel):
         "descriptors1",
     ]
 
-    def _init(self, conf: dict[str, Any]) -> None:
+    def _init(self, conf: ConfigDict) -> None:
         self.net = SG(conf)
 
-    def _forward(self, data: dict[str, Any]) -> dict[str, torch.Tensor]:
-        out: dict[str, torch.Tensor] = self.net(data)
+    def _forward(self, data: BatchDict) -> FeatureDict:
+        out: FeatureDict = self.net(data)
         return out

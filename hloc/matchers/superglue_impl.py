@@ -40,9 +40,8 @@
 # --------------------------------------------------------------------*/
 # %BANNER_END%
 
-from collections.abc import Sequence
 from copy import deepcopy
-from typing import Any
+from typing import List, Tuple
 
 import torch
 from torch import nn
@@ -53,10 +52,10 @@ WEIGHTS_URL = (
 )
 
 
-def MLP(channels: list[int], do_bn: bool = True) -> nn.Sequential:
+def MLP(channels: List[int], do_bn: bool = True) -> nn.Module:
     """Multi-layer perceptron"""
     n = len(channels)
-    layers: list[nn.Module] = []
+    layers = []
     for i in range(1, n):
         layers.append(nn.Conv1d(channels[i - 1], channels[i], kernel_size=1, bias=True))
         if i < (n - 1):
@@ -66,7 +65,7 @@ def MLP(channels: list[int], do_bn: bool = True) -> nn.Sequential:
     return nn.Sequential(*layers)
 
 
-def normalize_keypoints(kpts: torch.Tensor, image_shape: Sequence[int]) -> torch.Tensor:
+def normalize_keypoints(kpts, image_shape):
     """Normalize keypoints locations based on image image_shape"""
     _, _, height, width = image_shape
     one = kpts.new_tensor(1)
@@ -79,22 +78,19 @@ def normalize_keypoints(kpts: torch.Tensor, image_shape: Sequence[int]) -> torch
 class KeypointEncoder(nn.Module):
     """Joint encoding of visual appearance and location using MLPs"""
 
-    def __init__(self, feature_dim: int, layers: list[int]) -> None:
+    def __init__(self, feature_dim: int, layers: List[int]) -> None:
         super().__init__()
         self.encoder = MLP([3] + layers + [feature_dim])
-        last_layer = self.encoder[-1]
-        assert isinstance(last_layer, nn.Conv1d) and last_layer.bias is not None
-        nn.init.constant_(last_layer.bias, 0.0)
+        nn.init.constant_(self.encoder[-1].bias, 0.0)
 
-    def forward(self, kpts: torch.Tensor, scores: torch.Tensor) -> torch.Tensor:
+    def forward(self, kpts, scores):
         inputs = [kpts.transpose(1, 2), scores.unsqueeze(1)]
-        out: torch.Tensor = self.encoder(torch.cat(inputs, dim=1))
-        return out
+        return self.encoder(torch.cat(inputs, dim=1))
 
 
 def attention(
     query: torch.Tensor, key: torch.Tensor, value: torch.Tensor
-) -> tuple[torch.Tensor, torch.Tensor]:
+) -> Tuple[torch.Tensor, torch.Tensor]:
     dim = query.shape[1]
     scores = torch.einsum("bdhn,bdhm->bhnm", query, key) / dim**0.5
     prob = torch.nn.functional.softmax(scores, dim=-1)
@@ -104,7 +100,7 @@ def attention(
 class MultiHeadedAttention(nn.Module):
     """Multi-head attention to increase model expressivity"""
 
-    def __init__(self, num_heads: int, d_model: int) -> None:
+    def __init__(self, num_heads: int, d_model: int):
         super().__init__()
         assert d_model % num_heads == 0
         self.dim = d_model // num_heads
@@ -118,32 +114,26 @@ class MultiHeadedAttention(nn.Module):
         batch_dim = query.size(0)
         query, key, value = [
             proj(x).view(batch_dim, self.dim, self.num_heads, -1)
-            for proj, x in zip(self.proj, (query, key, value), strict=True)
+            for proj, x in zip(self.proj, (query, key, value))
         ]
         x, _ = attention(query, key, value)
-        out: torch.Tensor = self.merge(
-            x.contiguous().view(batch_dim, self.dim * self.num_heads, -1)
-        )
-        return out
+        return self.merge(x.contiguous().view(batch_dim, self.dim * self.num_heads, -1))
 
 
 class AttentionalPropagation(nn.Module):
-    def __init__(self, feature_dim: int, num_heads: int) -> None:
+    def __init__(self, feature_dim: int, num_heads: int):
         super().__init__()
         self.attn = MultiHeadedAttention(num_heads, feature_dim)
         self.mlp = MLP([feature_dim * 2, feature_dim * 2, feature_dim])
-        last_layer = self.mlp[-1]
-        assert isinstance(last_layer, nn.Conv1d) and last_layer.bias is not None
-        nn.init.constant_(last_layer.bias, 0.0)
+        nn.init.constant_(self.mlp[-1].bias, 0.0)
 
     def forward(self, x: torch.Tensor, source: torch.Tensor) -> torch.Tensor:
         message = self.attn(x, source, source)
-        out: torch.Tensor = self.mlp(torch.cat([x, message], dim=1))
-        return out
+        return self.mlp(torch.cat([x, message], dim=1))
 
 
 class AttentionalGNN(nn.Module):
-    def __init__(self, feature_dim: int, layer_names: list[str]) -> None:
+    def __init__(self, feature_dim: int, layer_names: List[str]) -> None:
         super().__init__()
         self.layers = nn.ModuleList(
             [AttentionalPropagation(feature_dim, 4) for _ in range(len(layer_names))]
@@ -152,8 +142,8 @@ class AttentionalGNN(nn.Module):
 
     def forward(
         self, desc0: torch.Tensor, desc1: torch.Tensor
-    ) -> tuple[torch.Tensor, torch.Tensor]:
-        for layer, name in zip(self.layers, self.names, strict=True):
+    ) -> Tuple[torch.Tensor, torch.Tensor]:
+        for layer, name in zip(self.layers, self.names):
             if name == "cross":
                 src0, src1 = desc1, desc0
             else:  # if name == 'self':
@@ -200,7 +190,7 @@ def log_optimal_transport(
     return Z
 
 
-def arange_like(x: torch.Tensor, dim: int) -> torch.Tensor:
+def arange_like(x, dim: int):
     return x.new_ones(x.shape[dim]).cumsum(0) - 1  # traceable in 1.1
 
 
@@ -222,7 +212,7 @@ class SuperGlue(nn.Module):
     Networks. In CVPR, 2020. https://arxiv.org/abs/1911.11763
     """
 
-    default_config: dict[str, Any] = {
+    default_config = {
         "descriptor_dim": 256,
         "weights": "indoor",
         "keypoint_encoder": [32, 64, 128, 256],
@@ -231,7 +221,7 @@ class SuperGlue(nn.Module):
         "match_threshold": 0.2,
     }
 
-    def __init__(self, config: dict[str, Any]) -> None:
+    def __init__(self, config):
         super().__init__()
         self.config = {**self.default_config, **config}
 
@@ -251,14 +241,15 @@ class SuperGlue(nn.Module):
             bias=True,
         )
 
-        self.bin_score = nn.Parameter(torch.tensor(1.0))
+        bin_score = torch.nn.Parameter(torch.tensor(1.0))
+        self.register_parameter("bin_score", bin_score)
 
         assert self.config["weights"] in ["indoor", "outdoor"]
         url = WEIGHTS_URL.format(self.config["weights"])
         state_dict = torch.hub.load_state_dict_from_url(url, map_location="cpu")
         self.load_state_dict(state_dict)
 
-    def forward(self, data: dict[str, Any]) -> dict[str, torch.Tensor]:
+    def forward(self, data):
         """Run SuperGlue on a pair of keypoints and descriptors"""
         desc0, desc1 = data["descriptors0"], data["descriptors1"]
         kpts0, kpts1 = data["keypoints0"], data["keypoints1"]

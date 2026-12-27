@@ -9,6 +9,7 @@ import numpy as np
 import pycolmap
 
 from ...utils.parsers import parse_retrieval
+from ...utils.typing import NDArray3, NDArray3x3
 
 logger = logging.getLogger(__name__)
 
@@ -62,9 +63,9 @@ def camera_from_calibration_file(id_: int, path: Path) -> pycolmap.Camera:
 
 def parse_poses(
     path: Path, colmap: bool = False
-) -> list[tuple[str, np.ndarray, np.ndarray]]:
+) -> list[tuple[str, NDArray3x3, NDArray3]]:
     """Parse a list of poses in COLMAP or MLAD quaternion convention."""
-    poses: list[tuple[str, np.ndarray, np.ndarray]] = []
+    poses: list[tuple[str, NDArray3x3, NDArray3]] = []
     with open(path) as f:
         for line in f.readlines():
             line = line.rstrip("\n")
@@ -91,13 +92,13 @@ def parse_relocalization(
 @overload
 def parse_relocalization(
     path: Path, has_poses: Literal[True]
-) -> list[tuple[str, str, np.ndarray, np.ndarray]]: ...
+) -> list[tuple[str, str, NDArray3x3, NDArray3]]: ...
 
 
 @overload
 def parse_relocalization(
     path: Path, has_poses: bool = False
-) -> list[tuple[str, str]] | list[tuple[str, str, np.ndarray, np.ndarray]]: ...
+) -> list[tuple[str, str]] | list[tuple[str, str, NDArray3x3, NDArray3]]: ...
 
 
 def parse_relocalization(path: Path, has_poses: bool = False) -> list[Any]:

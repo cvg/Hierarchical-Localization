@@ -8,13 +8,14 @@ import scipy.spatial
 
 from . import logger
 from .pairs_from_retrieval import pairs_from_score_matrix
+from .utils.typing import NDArrayNInt, NDArrayNxN
 
 DEFAULT_ROT_THRESH = 30  # in degrees
 
 
 def get_pairwise_distances(
     images: Mapping[int, pycolmap.Image] | pycolmap.ImageMap,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+) -> tuple[NDArrayNInt, NDArrayNxN, NDArrayNxN]:
     ids = np.array([id_ for id_, img in images.items() if img.has_pose])
     Rs = []
     ts = []

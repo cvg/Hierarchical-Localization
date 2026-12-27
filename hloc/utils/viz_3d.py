@@ -15,6 +15,8 @@ import numpy as np
 import plotly.graph_objects as go
 import pycolmap
 
+from .typing import NDArray3, NDArray3x3, NDArrayNx3
+
 
 def to_homogeneous(points: np.ndarray) -> np.ndarray:
     pad = np.ones((points.shape[:-1] + (1,)), dtype=points.dtype)
@@ -55,7 +57,7 @@ def init_figure(height: int = 800) -> go.Figure:
 
 def plot_points(
     fig: go.Figure,
-    pts: np.ndarray,
+    pts: NDArrayNx3,
     color: str | Sequence[Any] | np.ndarray = "rgba(255, 0, 0, 1)",
     ps: int = 2,
     colorscale: str | None = None,
@@ -77,9 +79,9 @@ def plot_points(
 
 def plot_camera(
     fig: go.Figure,
-    R: np.ndarray,
-    t: np.ndarray,
-    K: np.ndarray,
+    R: NDArray3x3,
+    t: NDArray3,
+    K: NDArray3x3,
     color: str = "rgb(0, 0, 255)",
     name: str | None = None,
     legendgroup: str | None = None,

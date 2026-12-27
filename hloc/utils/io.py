@@ -8,6 +8,7 @@ import numpy as np
 import pycolmap
 
 from .parsers import names_to_pair, names_to_pair_old
+from .typing import NDArrayN, NDArrayNx2, NDArrayNx2Int
 
 
 def read_image(path: Path | str, grayscale: bool = False) -> np.ndarray:
@@ -35,24 +36,24 @@ def list_h5_names(path: Path | str) -> list[str]:
 @overload
 def get_keypoints(
     path: Path | str, name: str, return_uncertainty: Literal[False] = False
-) -> np.ndarray: ...
+) -> NDArrayNx2: ...
 
 
 @overload
 def get_keypoints(
     path: Path | str, name: str, return_uncertainty: Literal[True]
-) -> tuple[np.ndarray, float | np.floating[Any] | None]: ...
+) -> tuple[NDArrayNx2, float | np.floating[Any] | None]: ...
 
 
 @overload
 def get_keypoints(
     path: Path | str, name: str, return_uncertainty: bool
-) -> np.ndarray | tuple[np.ndarray, float | np.floating[Any] | None]: ...
+) -> NDArrayNx2 | tuple[NDArrayNx2, float | np.floating[Any] | None]: ...
 
 
 def get_keypoints(
     path: Path | str, name: str, return_uncertainty: bool = False
-) -> np.ndarray | tuple[np.ndarray, float | np.floating[Any] | None]:
+) -> NDArrayNx2 | tuple[NDArrayNx2, float | np.floating[Any] | None]:
     with h5py.File(str(path), "r", libver="latest") as hfile:
         dset = hfile[name]["keypoints"]
         p = dset.__array__()
@@ -84,7 +85,7 @@ def find_pair(hfile: h5py.File, name0: str, name1: str) -> tuple[str, bool]:
 
 def get_matches(
     path: Path | str, name0: str, name1: str
-) -> tuple[np.ndarray, np.ndarray]:
+) -> tuple[NDArrayNx2Int, NDArrayN]:
     with h5py.File(str(path), "r", libver="latest") as hfile:
         pair, reverse = find_pair(hfile, name0, name1)
         matches = hfile[pair]["matches0"].__array__()

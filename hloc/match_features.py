@@ -12,7 +12,7 @@ import torch
 from tqdm import tqdm
 
 from . import logger, matchers
-from .utils.base_model import dynamic_load
+from .utils.base_model import ConfigDict, FeatureDict, OutputDict, dynamic_load
 from .utils.parsers import names_to_pair, names_to_pair_old, parse_retrieval
 
 """
@@ -21,7 +21,7 @@ line using their name. Each is a dictionary with the following entries:
     - output: the name of the match file that will be generated.
     - model: the model configuration, as passed to a feature matcher.
 """
-confs: dict[str, dict[str, Any]] = {
+confs: dict[str, ConfigDict] = {
     "superpoint+lightglue": {
         "output": "matches-superpoint-lightglue",
         "model": {
@@ -125,9 +125,9 @@ class FeaturePairsDataset(torch.utils.data.Dataset):
         self.feature_path_q = feature_path_q
         self.feature_path_r = feature_path_r
 
-    def __getitem__(self, idx: int) -> dict[str, torch.Tensor]:
+    def __getitem__(self, idx: int) -> FeatureDict:
         name0, name1 = self.pairs[idx]
-        data: dict[str, torch.Tensor] = {}
+        data: FeatureDict = {}
         with h5py.File(self.feature_path_q, "r") as fd:
             grp = fd[name0]
             for k, v in grp.items():
@@ -145,7 +145,7 @@ class FeaturePairsDataset(torch.utils.data.Dataset):
         return len(self.pairs)
 
 
-def writer_fn(inp: tuple[str, dict[str, torch.Tensor]], match_path: Path) -> None:
+def writer_fn(inp: tuple[str, OutputDict], match_path: Path) -> None:
     pair, pred = inp
     with h5py.File(str(match_path), "a", libver="latest") as fd:
         if pair in fd:
@@ -159,7 +159,7 @@ def writer_fn(inp: tuple[str, dict[str, torch.Tensor]], match_path: Path) -> Non
 
 
 def main(
-    conf: dict[str, Any],
+    conf: ConfigDict,
     pairs: Path,
     features: Path | str,
     export_dir: Path | None = None,
@@ -216,7 +216,7 @@ def find_unique_new_pairs(
 
 @torch.no_grad()
 def match_from_paths(
-    conf: dict[str, Any],
+    conf: ConfigDict,
     pairs_path: Path,
     match_path: Path,
     feature_path_q: Path,

@@ -19,6 +19,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import numpy.typing as npt
 
+from .typing import NDArrayNx2
+
 if TYPE_CHECKING:
     import torch
 
@@ -66,7 +68,7 @@ def plot_images(
 
 
 def plot_keypoints(
-    kpts: Sequence[np.ndarray],
+    kpts: Sequence[NDArrayNx2],
     colors: str | tuple[float, ...] | list[Any] = "lime",
     ps: float = 4,
 ) -> None:
@@ -84,8 +86,8 @@ def plot_keypoints(
 
 
 def plot_matches(
-    kpts0: np.ndarray,
-    kpts1: np.ndarray,
+    kpts0: NDArrayNx2,
+    kpts1: NDArrayNx2,
     color: str | tuple[float, ...] | Sequence[Any] | None = None,
     lw: float = 1.5,
     ps: float = 4,

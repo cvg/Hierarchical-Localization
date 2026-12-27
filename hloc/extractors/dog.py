@@ -1,12 +1,10 @@
-from typing import Any
-
 import kornia
 import numpy as np
 import pycolmap
 import torch
 from kornia.feature.laf import extract_patches_from_pyramid, laf_from_center_scale_ori
 
-from ..utils.base_model import BaseModel
+from ..utils.base_model import BaseModel, BatchDict, ConfigDict, FeatureDict
 
 EPS = 1e-6
 
@@ -19,7 +17,7 @@ def sift_to_rootsift(x: np.ndarray) -> np.ndarray:
 
 
 class DoG(BaseModel):
-    default_conf: dict[str, Any] = {
+    default_conf: ConfigDict = {
         "options": {
             "first_octave": 0,
             "peak_threshold": 0.01,
@@ -33,7 +31,7 @@ class DoG(BaseModel):
     detection_noise: float = 1.0
     max_batch_size: int = 1024
 
-    def _init(self, conf: dict[str, Any]) -> None:
+    def _init(self, conf: ConfigDict) -> None:
         self.describe: kornia.feature.SOSNet | kornia.feature.HardNet
         if conf["descriptor"] == "sosnet":
             self.describe = kornia.feature.SOSNet(pretrained=True)
@@ -45,7 +43,7 @@ class DoG(BaseModel):
         self.sift: pycolmap.FeatureExtractor | None = None  # lazily instantiated
         self.dummy_param = torch.nn.Parameter(torch.empty(0))
 
-    def _forward(self, data: dict[str, Any]) -> dict[str, torch.Tensor]:
+    def _forward(self, data: BatchDict) -> FeatureDict:
         image = data["image"]
         image_np = image.cpu().numpy()[0, 0]
         assert image.shape[1] == 1

@@ -1,19 +1,19 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, cast
 
 import torch
 from kornia.feature.adalam import AdalamFilter
 from kornia.utils.helpers import get_cuda_device_if_available
 
-from ..utils.base_model import BaseModel
+from ..utils.base_model import BaseModel, BatchDict, ConfigDict, FeatureDict
 
 if TYPE_CHECKING:
     from kornia.feature.adalam.core import AdalamConfig
 
 
 class AdaLAM(BaseModel):
-    default_conf: dict[str, Any] = {
+    default_conf: ConfigDict = {
         "area_ratio": 100,
         "search_expansion": 4,
         "ransac_iters": 128,
@@ -39,10 +39,10 @@ class AdaLAM(BaseModel):
         "oris1",
     ]
 
-    def _init(self, conf: dict[str, Any]) -> None:
+    def _init(self, conf: ConfigDict) -> None:
         self.adalam = AdalamFilter(cast("AdalamConfig", conf))
 
-    def _forward(self, data: dict[str, Any]) -> dict[str, torch.Tensor]:
+    def _forward(self, data: BatchDict) -> FeatureDict:
         assert data["keypoints0"].size(0) == 1
         if data["keypoints0"].size(1) < 2 or data["keypoints1"].size(1) < 2:
             matches = torch.zeros(

@@ -1,7 +1,7 @@
 import argparse
 import pprint
 from collections import Counter, defaultdict
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from itertools import chain
 from pathlib import Path
 from types import SimpleNamespace
@@ -17,9 +17,10 @@ from tqdm import tqdm
 from . import logger, matchers
 from .extract_features import read_image, resize_image
 from .match_features import find_unique_new_pairs
-from .utils.base_model import dynamic_load
+from .utils.base_model import ConfigDict, dynamic_load
 from .utils.io import list_h5_names
 from .utils.parsers import names_to_pair, parse_retrieval
+from .utils.typing import NDArrayN, NDArrayNInt, NDArrayNx2, NDArrayNx2Int
 
 # Default usage:
 # dense_conf = confs['loftr']
@@ -36,7 +37,7 @@ from .utils.parsers import names_to_pair, parse_retrieval
 # loc_features, loc_matches = main(matcher_conf, loc_pairs,
 #      images, export_dir=outputs, features_ref=features, max_kps=None)
 
-confs: dict[str, dict[str, Any]] = {
+confs: dict[str, ConfigDict] = {
     # Best quality but loads of points. Only use for small scenes
     "loftr": {
         "output": "matches-loftr",
@@ -64,21 +65,21 @@ confs: dict[str, dict[str, Any]] = {
 }
 
 
-def to_cpts(kpts: np.ndarray, ps: float) -> list[tuple[Any, ...]]:
+def to_cpts(kpts: NDArrayNx2, ps: float) -> list[tuple[Any, ...]]:
     if ps > 0.0:
         kpts = np.round(np.round((kpts + 0.5) / ps) * ps - 0.5, 2)
     return [tuple(cpt) for cpt in kpts]
 
 
 def assign_keypoints(
-    kpts: np.ndarray,
-    other_cpts: list[tuple[Any, ...]] | np.ndarray,
+    kpts: NDArrayNx2,
+    other_cpts: list[tuple[Any, ...]] | NDArrayNx2,
     max_error: float,
     update: bool = False,
     ref_bins: list[dict[Any, float]] | None = None,
-    scores: np.ndarray | None = None,
+    scores: NDArrayN | None = None,
     cell_size: float | None = None,
-) -> np.ndarray:
+) -> NDArrayNInt:
     if not update:
         # Without update this is just a NN search
         if len(other_cpts) == 0 or len(kpts) == 0:
@@ -109,10 +110,10 @@ def assign_keypoints(
                 score = float(scores[i]) if scores is not None else 1.0
                 ref_bins[cp_to_id[cpt]][bpt] += score
             assigned_ids.append(kid)
-        return np.array(assigned_ids)
+        return np.array(assigned_ids, dtype=int)
 
 
-def get_grouped_ids(array: np.ndarray) -> list[np.ndarray]:
+def get_grouped_ids(array: NDArrayNInt) -> Sequence[NDArrayNInt]:
     # Group array indices based on its values
     # all duplicates are grouped as a set
     idx_sort = np.argsort(array)
@@ -123,8 +124,8 @@ def get_grouped_ids(array: np.ndarray) -> list[np.ndarray]:
 
 
 def get_unique_matches(
-    match_ids: np.ndarray, scores: np.ndarray
-) -> tuple[np.ndarray, np.ndarray]:
+    match_ids: NDArrayNx2Int, scores: NDArrayN
+) -> tuple[NDArrayNx2Int, NDArrayN]:
     if match_ids.ndim != 2:
         raise ValueError(f"Expected 2D match_ids array, got shape {match_ids.shape}.")
     if len(match_ids) == 0:
@@ -132,15 +133,15 @@ def get_unique_matches(
 
     isets1 = get_grouped_ids(match_ids[:, 0])
     isets2 = get_grouped_ids(match_ids[:, 1])
-    uid1s = [ids[scores[ids].argmax()] for ids in isets1 if len(ids) > 0]
-    uid2s = [ids[scores[ids].argmax()] for ids in isets2 if len(ids) > 0]
+    uid1s = [ids[int(np.argmax(scores[ids]))] for ids in isets1 if len(ids) > 0]
+    uid2s = [ids[int(np.argmax(scores[ids]))] for ids in isets2 if len(ids) > 0]
     uids = list(set(uid1s).intersection(uid2s))
     return match_ids[uids], scores[uids]
 
 
 def matches_to_matches0(
-    matches: np.ndarray, scores: np.ndarray
-) -> tuple[np.ndarray, np.ndarray]:
+    matches: NDArrayNx2Int, scores: NDArrayN
+) -> tuple[NDArrayNInt, NDArrayN]:
     if len(matches) == 0:
         return np.zeros(0, dtype=np.int32), np.zeros(0, dtype=np.float16)
     n_kps0 = int(np.max(matches[:, 0])) + 1
@@ -152,11 +153,10 @@ def matches_to_matches0(
 
 
 def kpids_to_matches0(
-    kpt_ids0: np.ndarray, kpt_ids1: np.ndarray, scores: np.ndarray
-) -> tuple[np.ndarray, np.ndarray]:
+    kpt_ids0: NDArrayNInt, kpt_ids1: NDArrayNInt, scores: NDArrayN
+) -> tuple[NDArrayNInt, NDArrayN]:
     valid = (kpt_ids0 != -1) & (kpt_ids1 != -1)
-    matches = np.dstack([kpt_ids0[valid], kpt_ids1[valid]])
-    matches = matches.reshape(-1, 2)
+    matches: NDArrayNx2Int = np.stack([kpt_ids0[valid], kpt_ids1[valid]], axis=-1)
     scores = scores[valid]
 
     # Remove n-to-1 matches
@@ -171,7 +171,7 @@ def scale_keypoints(kpts: torch.Tensor, scale: np.ndarray | float) -> torch.Tens
 
 
 class ImagePairDataset(torch.utils.data.Dataset[Any]):
-    default_conf: dict[str, Any] = {
+    default_conf: ConfigDict = {
         "grayscale": True,
         "resize_max": 1024,
         "dfactor": 8,
@@ -181,7 +181,7 @@ class ImagePairDataset(torch.utils.data.Dataset[Any]):
     def __init__(
         self,
         image_dir: Path,
-        conf: dict[str, Any],
+        conf: ConfigDict,
         pairs: list[tuple[str, str]],
     ) -> None:
         self.image_dir = image_dir
@@ -244,7 +244,7 @@ class ImagePairDataset(torch.utils.data.Dataset[Any]):
 
 @torch.no_grad()
 def match_dense(
-    conf: dict[str, Any],
+    conf: ConfigDict,
     pairs: list[tuple[str, str]],
     image_dir: Path,
     match_path: Path,  # out
@@ -305,7 +305,7 @@ def match_dense(
 
 # default: quantize all!
 def load_keypoints(
-    conf: dict[str, Any],
+    conf: ConfigDict,
     feature_paths_refs: list[Path],
     quantize: set[str] | None = None,
 ) -> tuple[dict[str, Any], dict[str, list[dict[Any, float]]]]:
@@ -349,7 +349,7 @@ def load_keypoints(
 
 
 def aggregate_matches(
-    conf: dict[str, Any],
+    conf: ConfigDict,
     pairs: list[tuple[str, str]],
     match_path: Path,
     feature_path: Path,
@@ -491,7 +491,7 @@ def assign_matches(
 
 @torch.no_grad()
 def match_and_assign(
-    conf: dict[str, Any],
+    conf: ConfigDict,
     pairs_path: Path,
     image_dir: Path,
     match_path: Path,  # out
@@ -554,7 +554,7 @@ def match_and_assign(
 
 @torch.no_grad()
 def main(
-    conf: dict[str, Any],
+    conf: ConfigDict,
     pairs: Path,
     image_dir: Path,
     export_dir: Path | None = None,

@@ -1,6 +1,5 @@
 import logging
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 import torch
@@ -9,7 +8,7 @@ import torch.nn.functional as F
 import torchvision.models as models
 from scipy.io import loadmat
 
-from ..utils.base_model import BaseModel
+from ..utils.base_model import BaseModel, BatchDict, ConfigDict, FeatureDict
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +48,7 @@ class NetVLADLayer(nn.Module):
 
 
 class NetVLAD(BaseModel):
-    default_conf: dict[str, Any] = {
+    default_conf: ConfigDict = {
         "model_name": "VGG16-NetVLAD-Pitts30K",
         "whiten": True,
     }
@@ -62,7 +61,7 @@ class NetVLAD(BaseModel):
         "VGG16-NetVLAD-TokyoTM": "https://cvg-data.inf.ethz.ch/hloc/netvlad/TokyoTM_struct.mat",  # noqa: E501
     }
 
-    def _init(self, conf: dict[str, Any]) -> None:
+    def _init(self, conf: ConfigDict) -> None:
         if conf["model_name"] not in self.checkpoint_urls:
             raise ValueError(
                 f"{conf['model_name']} not in {self.checkpoint_urls.keys()}."
@@ -137,7 +136,7 @@ class NetVLAD(BaseModel):
             "std": np.array([1, 1, 1], dtype=np.float32),
         }
 
-    def _forward(self, data: dict[str, Any]) -> dict[str, torch.Tensor]:
+    def _forward(self, data: BatchDict) -> FeatureDict:
         image = data["image"]
         assert image.shape[1] == 3
         assert image.min() >= -EPS and image.max() <= 1 + EPS

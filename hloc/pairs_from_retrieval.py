@@ -10,6 +10,7 @@ import torch
 from . import logger
 from .utils.io import list_h5_names
 from .utils.parsers import parse_image_lists
+from .utils.typing import NDArrayMxN, NDArrayMxNBool
 
 
 def parse_names(
@@ -57,8 +58,8 @@ def get_descriptors(
 
 
 def pairs_from_score_matrix(
-    scores: torch.Tensor | np.ndarray,
-    invalid: np.ndarray,
+    scores: torch.Tensor | NDArrayMxN,
+    invalid: NDArrayMxNBool,
     num_select: int,
     min_score: float | None = None,
 ) -> list[tuple[int, int]]:

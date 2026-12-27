@@ -1,13 +1,10 @@
-from typing import Any
-
 import kornia
-import torch
 
-from ..utils.base_model import BaseModel
+from ..utils.base_model import BaseModel, BatchDict, ConfigDict, FeatureListDict
 
 
 class DISK(BaseModel):
-    default_conf: dict[str, Any] = {
+    default_conf: ConfigDict = {
         "weights": "depth",
         "max_keypoints": None,
         "nms_window_size": 5,
@@ -16,10 +13,10 @@ class DISK(BaseModel):
     }
     required_inputs: list[str] = ["image"]
 
-    def _init(self, conf: dict[str, Any]) -> None:
+    def _init(self, conf: ConfigDict) -> None:
         self.model = kornia.feature.DISK.from_pretrained(conf["weights"])
 
-    def _forward(self, data: dict[str, Any]) -> dict[str, list[torch.Tensor]]:
+    def _forward(self, data: BatchDict) -> FeatureListDict:
         image = data["image"]
         features = self.model(
             image,

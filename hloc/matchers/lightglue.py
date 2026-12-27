@@ -1,12 +1,10 @@
-from typing import Any
-
 from lightglue import LightGlue as LightGlue_
 
-from ..utils.base_model import BaseModel
+from ..utils.base_model import BaseModel, BatchDict, ConfigDict, OutputDict
 
 
 class LightGlue(BaseModel):
-    default_conf: dict[str, Any] = {
+    default_conf: ConfigDict = {
         "features": "superpoint",
         "depth_confidence": 0.95,
         "width_confidence": 0.99,
@@ -21,12 +19,12 @@ class LightGlue(BaseModel):
         "descriptors1",
     ]
 
-    def _init(self, conf: dict[str, Any]) -> None:
+    def _init(self, conf: ConfigDict) -> None:
         self.net = LightGlue_(conf.pop("features"), **conf)
         if conf["compile"]:
             self.net.compile()
 
-    def _forward(self, data: dict[str, Any]) -> dict[str, Any]:
+    def _forward(self, data: BatchDict) -> OutputDict:
         data["descriptors0"] = data["descriptors0"].transpose(-1, -2)
         data["descriptors1"] = data["descriptors1"].transpose(-1, -2)
 

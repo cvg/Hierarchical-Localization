@@ -1,10 +1,8 @@
-from typing import Any
-
 import lightglue.superpoint as lg_superpoint
 import torch
 from lightglue import SuperPoint as SuperPoint_
 
-from ..utils.base_model import BaseModel
+from ..utils.base_model import BaseModel, BatchDict, ConfigDict, FeatureDict
 
 
 # The original keypoint sampling is incorrect. We patch it here but
@@ -26,7 +24,7 @@ def sample_descriptors_fix_sampling(
 
 
 class SuperPoint(BaseModel):
-    default_conf: dict[str, Any] = {
+    default_conf: ConfigDict = {
         "nms_radius": 4,
         "keypoint_threshold": 0.005,
         "max_keypoints": -1,
@@ -36,7 +34,7 @@ class SuperPoint(BaseModel):
     required_inputs: list[str] = ["image"]
     detection_noise: float = 2.0
 
-    def _init(self, conf: dict[str, Any]) -> None:
+    def _init(self, conf: ConfigDict) -> None:
         max_kp = conf["max_keypoints"]
         self.net = SuperPoint_(
             nms_radius=conf["nms_radius"],
@@ -45,7 +43,7 @@ class SuperPoint(BaseModel):
             remove_borders=conf["remove_borders"],
         )
 
-    def _forward(self, data: dict[str, Any]) -> dict[str, torch.Tensor]:
+    def _forward(self, data: BatchDict) -> FeatureDict:
         if self.conf["fix_sampling"]:
             orig_sample = lg_superpoint.sample_descriptors
             lg_superpoint.sample_descriptors = sample_descriptors_fix_sampling
