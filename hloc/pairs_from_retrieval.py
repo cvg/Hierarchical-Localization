@@ -70,7 +70,7 @@ def pairs_from_score_matrix(
         invalid_t |= scores_t < min_score
     scores_t.masked_fill_(invalid_t, float("-inf"))
 
-    topk = torch.topk(scores_t, num_select, dim=1)
+    topk = torch.topk(scores_t, min(num_select, scores_t.shape[1]), dim=1)
     indices = topk.indices.cpu().numpy()
     valid = topk.values.isfinite().cpu().numpy()
 
