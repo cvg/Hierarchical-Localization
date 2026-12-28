@@ -31,9 +31,9 @@ def interpolate_scan(
     kp_norm = kp / np.array([[w - 1, h - 1]]) * 2 - 1
     assert np.all(kp_norm >= -1) and np.all(kp_norm <= 1)
     scan_t = torch.from_numpy(scan).permute(2, 0, 1)[None]
-    kp_t = torch.as_tensor(
-        kp_norm, dtype=scan_t.dtype, device=scan_t.device
-    )[None, None]
+    kp_t = torch.as_tensor(kp_norm, dtype=scan_t.dtype, device=scan_t.device)[
+        None, None
+    ]
     grid_sample = torch.nn.functional.grid_sample
 
     # To maximize the number of points that have depth:
