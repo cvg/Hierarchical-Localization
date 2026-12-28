@@ -1,22 +1,22 @@
 import kornia
 
-from ..utils.base_model import BaseModel
+from ..utils.base_model import BaseModel, BatchDict, ConfigDict, FeatureListDict
 
 
 class DISK(BaseModel):
-    default_conf = {
+    default_conf: ConfigDict = {
         "weights": "depth",
         "max_keypoints": None,
         "nms_window_size": 5,
         "detection_threshold": 0.0,
         "pad_if_not_divisible": True,
     }
-    required_inputs = ["image"]
+    required_inputs: list[str] = ["image"]
 
-    def _init(self, conf):
+    def _init(self, conf: ConfigDict) -> None:
         self.model = kornia.feature.DISK.from_pretrained(conf["weights"])
 
-    def _forward(self, data):
+    def _forward(self, data: BatchDict) -> FeatureListDict:
         image = data["image"]
         features = self.model(
             image,

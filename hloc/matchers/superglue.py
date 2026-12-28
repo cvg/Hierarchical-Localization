@@ -1,19 +1,14 @@
-import sys
-from pathlib import Path
-
-from ..utils.base_model import BaseModel
-
-sys.path.append(str(Path(__file__).parent / "../../third_party"))
-from SuperGluePretrainedNetwork.models.superglue import SuperGlue as SG  # noqa: E402
+from ..utils.base_model import BaseModel, BatchDict, ConfigDict, FeatureDict
+from .superglue_impl import SuperGlue as SG
 
 
 class SuperGlue(BaseModel):
-    default_conf = {
+    default_conf: ConfigDict = {
         "weights": "outdoor",
         "sinkhorn_iterations": 100,
         "match_threshold": 0.2,
     }
-    required_inputs = [
+    required_inputs: list[str] = [
         "image0",
         "keypoints0",
         "scores0",
@@ -24,8 +19,9 @@ class SuperGlue(BaseModel):
         "descriptors1",
     ]
 
-    def _init(self, conf):
+    def _init(self, conf: ConfigDict) -> None:
         self.net = SG(conf)
 
-    def _forward(self, data):
-        return self.net(data)
+    def _forward(self, data: BatchDict) -> FeatureDict:
+        out: FeatureDict = self.net(data)
+        return out
