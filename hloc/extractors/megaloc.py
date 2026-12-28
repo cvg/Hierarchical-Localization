@@ -7,19 +7,19 @@ MegaLoc paper: https://arxiv.org/abs/2502.17237
 import torch
 import torchvision.transforms as tvf
 
-from ..utils.base_model import BaseModel
+from ..utils.base_model import BaseModel, BatchDict, ConfigDict, FeatureDict
 
 
 class MegaPlaces(BaseModel):
-    required_inputs = ["image"]
+    required_inputs: list[str] = ["image"]
 
-    def _init(self, conf):
+    def _init(self, conf: ConfigDict) -> None:
         self.net = torch.hub.load("gmberton/MegaLoc", "get_trained_model").eval()
         mean = [0.485, 0.456, 0.406]
         std = [0.229, 0.224, 0.225]
         self.norm_rgb = tvf.Normalize(mean=mean, std=std)
 
-    def _forward(self, data):
+    def _forward(self, data: BatchDict) -> FeatureDict:
         image = self.norm_rgb(data["image"])
         desc = self.net(image)
         return {
